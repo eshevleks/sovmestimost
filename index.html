@@ -78,6 +78,13 @@ input:focus{border-color:var(--pink)}
 .nobot[hidden]{display:none}.nobot b{font:800 16px M,sans-serif}.nobot p{color:#e2d4ea;font-size:14px;line-height:1.5;margin:8px 0 12px}
 .linkbox{background:#1d1b22;border:1px solid #3a3342;border-radius:16px;padding:12px;margin-top:12px}
 .linkbox #w-link{font-size:13px;color:#cfc3d8;word-break:break-all;user-select:all;-webkit-user-select:all;margin-bottom:6px;line-height:1.4}
+.lock{position:relative;margin-top:10px;border-radius:12px;overflow:hidden}
+.lock .bl{filter:blur(5px);color:#d9cfe2;font-size:15px;line-height:1.55;user-select:none;-webkit-user-select:none;pointer-events:none}
+.lock button{position:absolute;inset:0;margin:auto;height:44px;width:max-content;padding:0 18px;border:0;border-radius:22px;background:linear-gradient(90deg,#ff2f86,#8b3dff);color:#fff;font:700 14px M,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(255,47,134,.4)}
+.paycard{border:1.5px solid #ff4f9a;background:linear-gradient(160deg,#2a1230,#1a1424)}
+.paycard .btn.big{margin-top:14px}
+#pay-state{color:#e8dcef;font-size:14.5px;line-height:1.5;margin-top:10px}
+.hook{color:#e9e2ee;line-height:1.5;font-size:15px;margin-top:8px}
 /* --- стиль --- */
 .styles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 4px}
 .sty{background:rgba(255,255,255,.05);border:1.5px solid #352b3e;border-radius:16px;padding:12px 8px;color:#fff;font:700 14px M,sans-serif;cursor:pointer;text-align:center;line-height:1.3}
@@ -255,6 +262,18 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
     <p class="sub" id="together"></p>
     <div class="card"><h3>💌 Ваша пара</h3><p id="r-sum"></p></div>
     <div class="card"><h3>📊 По сферам</h3><div class="scales" id="scales"></div></div>
+    <div id="tzpart" style="display:none">
+      <div id="tz-spheres"></div>
+      <div id="tz-locked"></div>
+      <div class="card paycard" id="paycard">
+        <h3>🔓 Полный разбор вашей пары</h3>
+        <ul class="lst" id="pay-list"></ul>
+        <div id="pay-state"></div>
+        <button class="btn big" id="paybtn" onclick="pay()">Открыть полный разбор — 500 ₽</button>
+        <p class="foot" style="margin-top:8px">Один раз — и полный разбор откроется у вас обоих 💞</p>
+      </div>
+    </div>
+    <div id="fullpart">
     <div class="card" id="c-tog"><h3>📅 Ваша история</h3><p id="r-tog"></p></div>
     <div class="card" id="c-astro"><h3>✨ Ваша пара по звёздам</h3><p id="r-astro"></p></div>
     <div class="card" id="c-she"><h3 id="h-she"></h3><p id="r-she"></p></div>
@@ -267,6 +286,7 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
     <div class="card" id="c-fc"><h3>🔮 Прогноз</h3><p id="r-fg"></p><p id="r-fr" style="margin-top:10px"></p></div>
     <div class="card" id="c-plan"><h3>🗓 План на месяц</h3><ul class="lst g" id="r-plan"></ul></div>
     <div class="card"><h3>🔑 Главный совет</h3><p id="r-tip"></p></div>
+    </div>
     <div style="margin-top:20px">
       <button class="btn" onclick="share()">Поделиться результатом</button>
       <button class="btn ghost" onclick="again()">Пройти заново</button>
@@ -443,7 +463,7 @@ async function pollPair(){
   try{
     if(API_OK!==true)await ping();
     const r=await fetch(apiBase()+'/pair/'+S.code+'?t='+Date.now());const j=await r.json();
-    if(j.status==='done'&&j.result){S.res=j.result;save();show();return}
+    if(j.status==='done'&&j.reading){S.res=j.reading;S.rcode=S.code;save();show();pollReading();return}
     showWait(j);return;
   }catch(e){}
   clearTimeout(POLL);POLL=setTimeout(pollPair,8000);
@@ -457,7 +477,7 @@ async function submitPair(){
     const r=await fetch(apiBase()+'/pair/answers',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({code:S.code,role:S.me,key:S.key||'',answers:qs,uid:uidNow()})});
     const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
     S.submitted=true;save();
-    if(j.status==='done'&&j.result){S.res=j.result;save();show();return}
+    if(j.status==='done'&&j.reading){S.res=j.reading;S.rcode=S.code;save();show();pollReading();return}
     showWait(j);
   }catch(e){
     $('q-next').disabled=false;$('q-next').textContent='Готово, отправить ответы';
@@ -466,7 +486,7 @@ async function submitPair(){
 }
 async function openPair(code){
   if(S&&S.code===code){ // уже были здесь
-    if(S.res)return show();
+    if(S.res){show();refreshReading();return pollReading()}
     if(S.submitted)return showWait();
     return S[S.who].some(Boolean)?showQ():(S.role==='init'?showShare():showInvite());
   }
@@ -476,7 +496,7 @@ async function openPair(code){
     const r=await fetch(apiBase()+'/pair/'+code+'?t='+Date.now());const j=await r.json();if(!r.ok)throw new Error(j.error);
     const i=j.info,me=j.me==='she'?'he':'she';
     S={n1:i.n1,n2:i.n2,d1:i.d1,d2:i.d2,since:i.since||'',style:i.style||'soft',mode:'remote',role:'partner',me,who:me,code,i:0,she:Array(14).fill(null),he:Array(14).fill(null),res:null};
-    if(j.status==='done'&&j.result){S.res=j.result;save();return show()}
+    if(j.status==='done'&&j.reading){S.res=j.reading;S.rcode=code;save();show();return pollReading()}
     if(j[me+'_done']){S.submitted=true;save();return showWait(j)}
     save();showInvite();
   }catch(e){
@@ -569,10 +589,10 @@ async function analyze(){
       await new Promise(ok=>setTimeout(ok,3000));
       let q;try{q=await fetch(base+'/job/'+j0.job)}catch(e){if(++fails>5)throw e;continue}
       if(q.status===202)continue;
-      j=await q.json().catch(()=>({}));if(!q.ok||!j.spheres)throw new Error(j.error||('HTTP '+q.status));break;
+      j=await q.json().catch(()=>({}));if(!q.ok||!(j.teaser||j.full))throw new Error(j.error||('HTTP '+q.status));break;
     }
     if(!j)throw new Error('timeout');
-    S.res=j;save();clearInterval(iv);show();
+    S.res=j;S.rcode=j.code;save();clearInterval(iv);show();pollReading();
   }catch(e){
     clearInterval(iv);
     $('e-text').textContent=String(e.message||'').startsWith('limit')?'Сегодня слишком много желающих 🙈 Попробуйте чуть позже — ваши ответы сохранены.':'Что-то пошло не так. Ваши ответы сохранены — попробуйте ещё раз.';
@@ -581,8 +601,13 @@ async function analyze(){
 }
 if(hp.get('u'))store.set('sovm_u',hp.get('u'));
 
+const BLUR='Здесь мы подробно разбираем, что стоит за этим в вашей паре, как это проявляется в обычные дни и в моменты напряжения, и что поможет вам понимать друг друга ещё лучше. А ещё — конкретная подсказка именно для вас двоих.';
+const LOCKED=[['together','📅 Ваша история'],['astro','✨ Ваша пара по звёздам'],['portrait_she','👩 Она в любви'],['portrait_he','👨 Он в любви'],['love_lang','💝 Языки любви'],['conflict','⚡ Как вы ссоритесь и миритесь'],['forecast','🔮 Прогноз и план на месяц']];
+const lockHtml=()=>`<div class="lock"><div class="bl">${BLUR}</div><button onclick="pay()">🔒 Читать полностью</button></div>`;
+function rd(){return S&&S.res?(S.res.full||S.res.teaser||(S.res.spheres?S.res:null)):null}
 function show(){
-  const r=S.res,a=dob({value:S.d1}),b=dob({value:S.d2}),s1=a&&sign(a),s2=b&&sign(b),p=Math.max(1,Math.min(100,Math.round(r.total||0)));
+  if(S.res&&!S.res.teaser&&!S.res.full&&S.res.spheres)S.res={full:S.res,paid:true,status:'full'}; // старый формат
+  const R=S.res,full=R.full,r=full||R.teaser,a=dob({value:S.d1}),b=dob({value:S.d2}),s1=a&&sign(a),s2=b&&sign(b),p=Math.max(1,Math.min(100,Math.round(r.total||0)));
   go('s-res');
   $('pair').innerHTML=`${esc(S.n1)} ${s1?s1[1]:''} <span>+</span> ${esc(S.n2)} ${s2?s2[1]:''}`+(s1&&s2?`<br><span>${s1[0]} и ${s2[0]}</span>`:'');
   $('title').textContent=r.title||'';
@@ -591,6 +616,14 @@ function show(){
   $('r-sum').textContent=r.summary||'';
   const sp=(r.spheres||[]).filter(x=>SPH[x.key]);
   $('scales').innerHTML=sp.map(x=>`<div class="scale"><div><span>${SPH[x.key]}</span><b>${x.pct}%</b></div><div class="bar"><i data-w="${x.pct}"></i></div></div>`).join('');
+  $('fullpart').style.display=full?'':'none';$('tzpart').style.display=full?'none':'';
+  if(!full){
+    const L=r.locked||{},nm=k=>k==='portrait_she'?'👩 '+S.n1+' в любви':k==='portrait_he'?'👨 '+S.n2+' в любви':null;
+    $('tz-spheres').innerHTML=sp.map(x=>`<div class="sph"><div class="hd"><span>${SPH[x.key]}</span><b>${x.pct}%</b></div><div class="bar"><i data-w="${x.pct}"></i></div><p>${esc(x.text||'')}</p>${lockHtml()}</div>`).join('');
+    $('tz-locked').innerHTML=LOCKED.filter(([k])=>L[k]).map(([k,t])=>`<div class="card"><h3>${nm(k)||t}</h3><p class="hook">${esc(L[k])}</p>${lockHtml()}</div>`).join('');
+    $('pay-list').innerHTML=['Подробный разбор всех 7 сфер — с подсказками для вашей пары','Какие вы в любви: что каждому важно и чего он боится','Языки любви и как вам мириться без обид','Ваша история и что говорят звёзды о вашем союзе','Прогноз, сильные стороны и план на месяц'].map(t=>`<li>${t}</li>`).join('');
+    payState();
+  }
   $('spheres').innerHTML=sp.map(x=>`<div class="sph"><div class="hd"><span>${SPH[x.key]}</span><b>${x.pct}%</b></div><div class="bar"><i data-w="${x.pct}"></i></div><p>${esc(x.text||'')}</p></div>`).join('');
   $('r-strong').innerHTML=(r.strong||[]).map(t=>`<li>${esc(t)}</li>`).join('');
   $('r-grow').innerHTML=(r.grow||[]).map(t=>`<li>${esc(t)}</li>`).join('');
@@ -607,14 +640,65 @@ function show(){
     let n=0;const iv=setInterval(()=>{n+=Math.max(1,Math.ceil((p-n)/8));if(n>=p){n=p;clearInterval(iv)}$('pct').textContent=n},40);
   },80));
 }
+function payState(){
+  const R=S.res;let t='';$('paybtn').style.display='';
+  $('paybtn').textContent=`Открыть полный разбор — ${R.price||500} ₽`;
+  if(R.status==='generating'){t='✅ Оплата прошла! Пишем ваш полный разбор — это 1–2 минуты, страницу можно не закрывать.';$('paybtn').style.display='none'}
+  else if(R.status==='error'){t='Оплата прошла, но разбор не получился с первого раза. Нажмите кнопку — попробуем ещё раз.';$('paybtn').textContent='Попробовать ещё раз'}
+  else if(R.pay_status==='pending'&&R.waiting){t='⏳ Проверяем оплату…'}
+  $('pay-state').textContent=t;
+}
+let RPOLL=null;
+async function refreshReading(){
+  if(!S||!S.rcode)return;
+  try{
+    if(API_OK!==true)await ping();
+    const r=await fetch(apiBase()+'/reading/'+S.rcode+'?t='+Date.now());if(!r.ok)return;
+    const j=await r.json(),was=!!(S.res&&S.res.full);j.waiting=S.res&&S.res.waiting;S.res=j;save();
+    if(j.full&&!was){show();toast('Ваш полный разбор готов 💞');return}
+    if(!j.full&&document.getElementById('s-res').classList.contains('on'))payState();
+  }catch(e){}
+}
+function pollReading(){
+  clearTimeout(RPOLL);
+  if(!S||!S.res||S.res.full)return;
+  const busy=S.res.status==='generating'||(S.res.pay_status==='pending'&&S.res.waiting);
+  RPOLL=setTimeout(async()=>{await refreshReading();pollReading()},busy?4000:15000);
+}
+async function pay(){
+  const R=S.res;if(!R||!S.rcode)return;
+  if(R.status==='error'){try{await fetch(apiBase()+'/reading/retry',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({code:S.rcode})})}catch(e){}R.status='generating';payState();pollReading();return}
+  $('paybtn').textContent='Открываю оплату…';
+  try{
+    if(API_OK!==true&&!(await ping()))throw new Error('net');
+    const ret=location.origin+location.pathname+'#r='+S.rcode;
+    const r=await fetch(apiBase()+'/pay',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({code:S.rcode,return_url:ret,uid:uidNow()})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
+    if(j.paid){await refreshReading();pollReading();return}
+    S.res.waiting=true;S.res.pay_status='pending';save();payState();pollReading();
+    const mx=MX();
+    if(mx&&mx.openLink)mx.openLink(j.url);else location.href=j.url;
+  }catch(e){payState();toast('Не получилось открыть оплату, попробуйте ещё раз')}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&S.rcode&&S.res&&!S.res.full){refreshReading();pollReading()}});
+async function openReading(code){
+  if(S&&S.rcode===code&&S.res){show();refreshReading();pollReading();return}
+  go('s-load');$('step').textContent='Открываю ваш разбор…';
+  if(API_OK!==true)await ping();
+  try{
+    const r=await fetch(apiBase()+'/reading/'+code+'?t='+Date.now());const j=await r.json();if(!r.ok)throw new Error(j.error);
+    const i=j.info||{};
+    S={n1:i.n1||'',n2:i.n2||'',d1:i.d1||'',d2:i.d2||'',since:i.since||'',rcode:code,res:j,she:[],he:[],who:'she',i:0};save();show();pollReading();
+  }catch(e){$('e-text').textContent='Не получилось открыть разбор. Попробуйте через пару минут.';$('e-bot').style.display='none';go('s-err')}
+}
 function plural(n,a,b,c){const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<10||h>=20)?b:c}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function again(){S=null;store.del('sovm_state');if(location.hash.includes('pair='))history.replaceState(null,'',location.pathname);['n1','n2','d1','d2','since'].forEach(id=>$(id).value='');go('s-form')}
+function again(){S=null;store.del('sovm_state');clearTimeout(RPOLL);if(/pair=|r=/.test(location.hash))history.replaceState(null,'',location.pathname);['n1','n2','d1','d2','since'].forEach(id=>$(id).value='');go('s-form')}
 function toForm(){if(S&&S.n1){$('n1').value=S.n1;$('n2').value=S.n2;$('d1').value=S.d1;$('d2').value=S.d2;$('since').value=S.since}go('s-form')}
 function openBot(){location.href=BOT_URL}
 function toast(t){$('toast').textContent=t;$('toast').classList.add('on');setTimeout(()=>$('toast').classList.remove('on'),2200)}
 async function share(){
-  const r=S.res,txt=`${S.n1} + ${S.n2} — наша совместимость ${r.total}% 💞\n«${r.title||''}»\nПроверь свою пару: ${location.href.split('#')[0]}`;
+  const r=rd(),txt=`${S.n1} + ${S.n2} — наша совместимость ${r.total}% 💞\n«${r.title||''}»\nПроверь свою пару: ${location.href.split('#')[0]}`;
   try{if(navigator.share){await navigator.share({text:txt});return}}catch(e){if(e&&e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(txt);toast('Текст скопирован — вставь в чат 💌')}catch(e){prompt('Скопируй текст:',txt)}
 }
@@ -624,11 +708,13 @@ const startParam=()=>{try{return (window.WebApp&&window.WebApp.initDataUnsafe&&w
 window.addEventListener('load',()=>{ // мини-приложение MAX, открытое по ссылке-приглашению ?startapp=pair_…
   const sp=startParam();
   if(!hp.get('pair')&&/^pair_[A-Za-z0-9_-]{6,40}$/.test(sp)&&!(S&&S.code===sp.slice(5)))openPair(sp.slice(5));
+  else if(!hp.get('r')&&/^r_[A-Za-z0-9_-]{6,40}$/.test(sp))openReading(sp.slice(2));
   try{window.WebApp&&window.WebApp.ready&&window.WebApp.ready()}catch(e){}
 });
-if(hp.get('pair'))openPair(hp.get('pair'));
+if(hp.get('r'))openReading(hp.get('r'));
+else if(hp.get('pair'))openPair(hp.get('pair'));
 else if(S&&S.n1){
-  if(S.res)show();
+  if(S.res){show();if(S.rcode){refreshReading();pollReading()}}
   else if(S.mode==='remote'){if(S.submitted)showWait();else if(S[S.who].some(Boolean))showQ();else if(S.role==='init')showShare();else showInvite()}
   else if(S.he[13])analyze();
   else if(S.who==='he'&&!S.he.some(Boolean))showPass();

@@ -87,6 +87,7 @@ input:focus{border-color:var(--pink)}
 .stars button{background:none;border:0;font-size:34px;color:#4a3f55;cursor:pointer;line-height:1;padding:2px}
 .stars button.on{color:#ffc94d}
 .revcard textarea{min-height:90px;margin-bottom:12px}
+.styles.three{grid-template-columns:1fr 1fr 1fr;gap:8px}.styles.three .sty{padding:11px 4px;font-size:13px}
 .paidinfo{background:#1d1b22;border:1px solid #3a3342;border-radius:14px;padding:12px;margin-top:10px;color:#e2d4ea;font-size:14px;line-height:1.5}
 .paidinfo a{color:#ff86bd}
 #pay-state{color:#e8dcef;font-size:14.5px;line-height:1.5;margin-top:10px}
@@ -145,7 +146,7 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
   <section class="screen on" id="s-form">
     <div class="panel">
       <h1 class="ptitle">ДАННЫЕ ВАШЕЙ ПАРЫ</h1>
-      <p class="psub">Вы по очереди ответите на 14 вопросов, а мы сравним ваши ответы и покажем совместимость по 7 сферам отношений.</p>
+      <p class="psub">Ответьте на вопросы о ваших отношениях — одна, вдвоём на расстоянии или вместе на одном телефоне — и получите разбор вашей пары по 7 сферам.</p>
       <div class="duo">
         <div class="who she">
           <div class="whohead"><span class="ava">👩</span><b>Она</b></div>
@@ -161,11 +162,12 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
       <label for="since" class="wide">Когда вы начали встречаться? <span>(точная дата сделает разбор глубже)</span></label>
       <input id="since" placeholder="лучше точную дату: 14.02.2023 — или «лето 2022»" maxlength="40" autocomplete="off">
       <label class="wide">Как проходите?</label>
-      <div class="styles">
-        <button class="sty md on" data-md="local" onclick="setMode(this)">👫 Вместе<small>на одном телефоне</small></button>
-        <button class="sty md" data-md="remote" onclick="setMode(this)">📲 На расстоянии<small>партнёр пройдёт у себя</small></button>
+      <div class="styles three">
+        <button class="sty md on" data-md="solo" onclick="setMode(this)">🙋 Только я<small>сразу результат</small></button>
+        <button class="sty md" data-md="remote" onclick="setMode(this)">📲 Вдвоём<small>на расстоянии</small></button>
+        <button class="sty md" data-md="local" onclick="setMode(this)">👫 Вместе<small>на одном телефоне</small></button>
       </div>
-      <div id="whobox" hidden>
+      <div id="whobox">
         <label class="wide">Кто ты?</label>
         <div class="styles">
           <button class="sty wh on" data-wh="she" onclick="setWho(this)">👩 Я — она</button>
@@ -185,7 +187,7 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
       </div>
       <button class="btn big" id="startbtn" onclick="startTest()">Начать тест ♥</button>
     </div>
-    <p class="foot">Бесплатно · около 10 минут на двоих</p>
+    <p class="foot">Бесплатно · около 5 минут</p>
   </section>
 
   <!-- 2. Передача хода -->
@@ -271,6 +273,7 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
     <div id="tzpart" style="display:none">
       <div id="tz-spheres"></div>
       <div id="tz-locked"></div>
+      <div class="card" id="solo-inv" style="display:none"><h3>💞 Хотите, чтобы разбор стал ещё точнее?</h3><p class="hook">Сейчас разбор построен на ваших ответах. Пройдите тест вдвоём — отправьте ссылку партнёру, и вы увидите, как он видит ваши отношения.</p><button class="btn ghost" onclick="againRemote()">📲 Пройти вдвоём</button></div>
       <div class="card paycard" id="paycard">
         <h3>🔓 Полный разбор вашей пары</h3>
         <ul class="lst" id="pay-list"></ul>
@@ -390,8 +393,8 @@ async function ping(){
   API_OK=false;return false;
 }
 function noBot(text){if(text)$('nobot-t').textContent=text;$('nobot').hidden=false;$('nobot').scrollIntoView({behavior:'smooth',block:'center'})}
-let MODE='local',ME='she';
-function setMode(b){MODE=b.dataset.md;document.querySelectorAll('.sty.md').forEach(x=>x.classList.toggle('on',x===b));$('whobox').hidden=MODE!=='remote'}
+let MODE='solo',ME='she';
+function setMode(b){MODE=b.dataset.md;document.querySelectorAll('.sty.md').forEach(x=>x.classList.toggle('on',x===b));$('whobox').hidden=MODE==='local'}
 function setWho(b){ME=b.dataset.wh;document.querySelectorAll('.sty.wh').forEach(x=>x.classList.toggle('on',x===b))}
 function setStyle(b){STYLE=b.dataset.st;document.querySelectorAll('.sty[data-st]').forEach(x=>x.classList.toggle('on',x===b))}
 async function startTest(){
@@ -412,7 +415,11 @@ async function startTest(){
     }catch(e){$('startbtn').textContent='Начать тест ♥';$('err').textContent=String(e.message)==='limit'?'Слишком много попыток, попробуйте через час.':'Не получилось создать ссылку, попробуйте ещё раз.';return}
     $('startbtn').textContent='Начать тест ♥';save();showShare();return;
   }
-  save();showPass();
+  if(MODE==='solo'){Object.assign(S,{mode:'solo',me:ME,who:ME});save();track('open');showQ();return}
+  save();track('open');showPass();
+}
+function track(step){ // шаги прохождения — чтобы видеть, где люди уходят, и напомнить им
+  try{fetch(apiBase()+'/progress',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({step,mode:S&&S.mode||'local',uid:uidNow(),src:srcNow()})})}catch(e){}
 }
 const apiBase=()=>API.replace(/\/$/,'');
 const MX=()=>window.WebApp&&window.WebApp.initData?window.WebApp:null; // открыто внутри MAX
@@ -544,7 +551,7 @@ function cur(){return S[S.who][S.i]}
 function showQ(){
   const she=S.who==='she',q=Q[S.i][S.who],name=she?S.n1:S.n2,isOpt=Array.isArray(q[1]);
   $('turn').className='turn '+S.who;$('t-ava').textContent=she?'👩':'👨';$('q-ava').textContent=she?'👩':'👨';
-  $('t-step').textContent=S.mode==='remote'?`Твои вопросы · вопрос ${S.i+1} из 14`:`${she?'Первый':'Второй'} ход · вопрос ${S.i+1} из 14`;
+  $('t-step').textContent=S.mode==='remote'||S.mode==='solo'?`Твои вопросы · вопрос ${S.i+1} из 14`:`${she?'Первый':'Второй'} ход · вопрос ${S.i+1} из 14`;
   $('t-who').textContent=`Сейчас отвечает ${name}`;
   $('t-prog').style.width=((S.i)/14*100)+'%';
   $('q-back').hidden=S.i===0;
@@ -584,8 +591,11 @@ function check(){$('q-next').disabled=!answer()}
 ['q-text','q-owntext'].forEach(id=>$(id).addEventListener('input',()=>{check();const a=answer();if(S&&a){S[S.who][S.i]=a;save()}}));
 function nextQ(){
   const a=answer();if(!a)return;S[S.who][S.i]=a;
+  if(S.i===4)track('q5');
   if(S.i<13){S.i++;save();showQ();return}
+  track('q14');
   if(S.mode==='remote'){save();submitPair();return}
+  if(S.mode==='solo'){save();analyze();return}
   if(S.who==='she'){S.who='he';S.i=0;save();showPass();return}
   save();analyze();
 }
@@ -597,7 +607,7 @@ async function analyze(){
   if(API_OK!==true&&!(await ping())){$('e-text').textContent='Что-то пошло не так. Ваши ответы сохранены — подождите пару минут и нажмите «Попробовать ещё раз».';$('e-bot').style.display='none';go('s-err');return}let i=0;$('step').textContent=STEPS[0];
   const iv=setInterval(()=>{i=Math.min(i+1,STEPS.length-1);$('step').textContent=STEPS[i]},7000);
   const qs=k=>Q.map((q,j)=>({sphere:q.s,q:q[k][0],a:S[k][j]&&S[k][j].v}));
-  const body={she:{name:S.n1,dob:S.d1,answers:qs('she')},he:{name:S.n2,dob:S.d2,answers:qs('he')},since:S.since,style:S.style||'soft',uid:uidNow(),src:srcNow()};
+  const body={she:{name:S.n1,dob:S.d1,answers:qs('she')},he:{name:S.n2,dob:S.d2,answers:qs('he')},since:S.since,style:S.style||'soft',uid:uidNow(),src:srcNow(),solo:S.mode==='solo'?S.me:''};
   try{
     const base=API.replace(/\/$/,'');
     const r=await fetch(base+'/start',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
@@ -635,7 +645,8 @@ function show(){
   $('r-sum').textContent=r.summary||'';
   const sp=(r.spheres||[]).filter(x=>SPH[x.key]);
   $('scales').innerHTML=sp.map(x=>`<div class="scale"><div><span>${SPH[x.key]}</span><b>${x.pct}%</b></div><div class="bar"><i data-w="${x.pct}"></i></div></div>`).join('');
-  $('fullpart').style.display=full?'':'none';if(full)reviewState();$('tzpart').style.display=full?'none':'';
+  $('fullpart').style.display=full?'':'none';if(full)reviewState();
+  $('solo-inv').style.display=(!full&&S.mode==='solo')?'':'none';$('tzpart').style.display=full?'none':'';
   if(!full){
     const L=r.locked||{},nm=k=>k==='portrait_she'?'👩 '+S.n1+' в любви':k==='portrait_he'?'👨 '+S.n2+' в любви':null;
     $('tz-spheres').innerHTML=sp.map(x=>`<div class="sph"><div class="hd"><span>${SPH[x.key]}</span><b>${x.pct}%</b></div><div class="bar"><i data-w="${x.pct}"></i></div><p>${esc(x.text||'')}</p>${lockHtml()}</div>`).join('');
@@ -731,6 +742,7 @@ async function openReading(code){
     S={n1:i.n1||'',n2:i.n2||'',d1:i.d1||'',d2:i.d2||'',since:i.since||'',rcode:code,res:j,she:[],he:[],who:'she',i:0};save();show();pollReading();
   }catch(e){$('e-text').textContent='Не получилось открыть разбор. Попробуйте через пару минут.';$('e-bot').style.display='none';go('s-err')}
 }
+function againRemote(){const keep={n1:S.n1,n2:S.n2,d1:S.d1,d2:S.d2,since:S.since};again();['n1','n2','d1','d2','since'].forEach(k=>$(k).value=keep[k]||'');const b=document.querySelector('.sty.md[data-md=remote]');if(b)setMode(b);if(keep.n1&&S===null){}scrollTo(0,0)}
 function plural(n,a,b,c){const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<10||h>=20)?b:c}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function again(){S=null;store.del('sovm_state');clearTimeout(RPOLL);if(/pair=|r=/.test(location.hash))history.replaceState(null,'',location.pathname);['n1','n2','d1','d2','since'].forEach(id=>$(id).value='');go('s-form')}
@@ -755,6 +767,7 @@ if(hp.get('r'))openReading(hp.get('r'));
 else if(hp.get('pair'))openPair(hp.get('pair'));
 else if(S&&S.n1){
   if(S.res){show();if(S.rcode){refreshReading();pollReading()}}
+  else if(S.mode==='solo'){if(S[S.me][13])analyze();else showQ()}
   else if(S.mode==='remote'){if(S.submitted)showWait();else if(S[S.who].some(Boolean))showQ();else if(S.role==='init')showShare();else showInvite()}
   else if(S.he[13])analyze();
   else if(S.who==='he'&&!S.he.some(Boolean))showPass();

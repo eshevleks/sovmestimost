@@ -76,6 +76,8 @@ input:focus{border-color:var(--pink)}
 .toast.on{opacity:1}
 .nobot{background:#2a1430;border:1.5px solid #ff4f9a;border-radius:18px;padding:16px;margin:10px 0 4px;text-align:center}
 .nobot[hidden]{display:none}.nobot b{font:800 16px M,sans-serif}.nobot p{color:#e2d4ea;font-size:14px;line-height:1.5;margin:8px 0 12px}
+.linkbox{background:#1d1b22;border:1px solid #3a3342;border-radius:16px;padding:12px;margin-top:12px}
+.linkbox #w-link{font-size:13px;color:#cfc3d8;word-break:break-all;user-select:all;-webkit-user-select:all;margin-bottom:6px;line-height:1.4}
 /* --- стиль --- */
 .styles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 4px}
 .sty{background:rgba(255,255,255,.05);border:1.5px solid #352b3e;border-radius:16px;padding:12px 8px;color:#fff;font:700 14px M,sans-serif;cursor:pointer;text-align:center;line-height:1.3}
@@ -190,6 +192,8 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
       <h2 id="w-title"></h2>
       <p id="w-text"></p>
       <button class="btn" id="w-share" onclick="sharePair()">Отправить ссылку партнёру</button>
+      <button class="btn ghost" id="w-share2" onclick="shareOther()" style="display:none">📤 В другой мессенджер</button>
+      <div class="linkbox" id="w-linkbox" style="display:none"><div id="w-link"></div><button class="btn ghost" onclick="copyLink()">📋 Скопировать ссылку</button></div>
       <button class="btn ghost" id="w-go" onclick="beginTurn()">Ответить на свои вопросы</button>
       <button class="btn ghost" id="w-retry" onclick="retryPair()" style="display:none">Попробовать ещё раз</button>
       <p class="foot" id="w-foot"></p>
@@ -272,6 +276,7 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
 </div>
 <div class="toast" id="toast"></div>
 
+<script src="https://st.max.ru/js/max-web-app.js" async></script>
 <script>
 const $=id=>document.getElementById(id);
 function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));scrollTo(0,0)}
@@ -373,35 +378,60 @@ async function startTest(){
   save();showPass();
 }
 const apiBase=()=>API.replace(/\/$/,'');
-const uidNow=()=>hp.get('u')||store.get('sovm_u')||'';
+const MX=()=>window.WebApp&&window.WebApp.initData?window.WebApp:null; // открыто внутри MAX
+const uidNow=()=>hp.get('u')||store.get('sovm_u')||(MX()&&MX().initDataUnsafe&&MX().initDataUnsafe.user?String(MX().initDataUnsafe.user.id):'');
 const pairLink=()=>location.origin+location.pathname+'#pair='+S.code;
 const myName=()=>S.me==='she'?S.n1:S.n2, otherName=()=>S.me==='she'?S.n2:S.n1;
 function showShare(){
   $('w-emo').textContent='📲';$('w-title').textContent='Отправь ссылку партнёру';
   $('w-text').textContent=`${otherName()} ответит на свои 14 вопросов на своём телефоне — ваши ответы друг другу не видны. Когда пройдёте оба, нейросеть сделает разбор и покажет его вам обоим.`;
   $('w-share').style.display='';$('w-go').style.display='';$('w-retry').style.display='none';
+  $('w-share').textContent=MX()?'💬 Отправить партнёру в MAX':'Отправить ссылку партнёру';$('w-share2').style.display=MX()?'':'none';showLinkBox();
   $('w-go').textContent='Ответить на свои вопросы';$('w-go').className='btn '+(S.me==='she'?'she':'he');
   $('w-foot').textContent='Ссылку можно отправить и позже — она будет на экране ожидания.';go('s-wait');
 }
+const INV='Я прохожу тест на совместимость для нашей пары 💞 Пройди и ты — нейросеть сравнит наши ответы и сделает разбор. Мои ответы ты не увидишь, а я твои 🙈';
+const maxLink=()=>`${BOT_URL}?start=pair_${S.code}`;
+const fullInvite=()=>`${INV}\n\nЕсли у тебя есть MAX — открой через бота, разбор придёт прямо туда:\n${maxLink()}\n\nИли просто на сайте:\n${pairLink()}`;
+function showLinkBox(){$('w-link').textContent=pairLink();$('w-linkbox').style.display=''}
 async function sharePair(){
-  const txt=`Я прохожу тест на совместимость для нашей пары 💞 Пройди и ты — нейросеть сравнит наши ответы и сделает разбор. Мои ответы ты не увидишь, а я твои 🙈\n\nЕсли у тебя есть MAX — открой через бота, разбор придёт прямо туда:\n${BOT_URL}?start=pair_${S.code}\n\nИли просто на сайте:\n${pairLink()}`;
-  try{if(navigator.share){await navigator.share({text:txt});return}}catch(e){if(e&&e.name==='AbortError')return}
-  try{await navigator.clipboard.writeText(txt);toast('Ссылка скопирована — отправь её партнёру 💌')}catch(e){prompt('Скопируй и отправь партнёру:',txt)}
+  const mx=MX();
+  if(mx){ // внутри MAX: выбор чата прямо в MAX
+    try{if(mx.shareMaxContent){await mx.shareMaxContent({text:INV+'\n\nОткрой тест по ссылке 👇',link:maxLink()});return}}catch(e){}
+    try{if(mx.shareContent){await mx.shareContent({text:fullInvite()});return}}catch(e){}
+    showLinkBox();toast('Скопируй ссылку ниже и отправь партнёру');return;
+  }
+  try{if(navigator.share){await navigator.share({text:fullInvite()});return}}catch(e){if(e&&e.name==='AbortError')return}
+  if(await copyText(fullInvite()))toast('Приглашение скопировано — вставь его в чат с партнёром 💌');
+  showLinkBox();
 }
+async function shareOther(){
+  const mx=MX();
+  try{if(mx&&mx.shareContent){await mx.shareContent({text:fullInvite()});return}}catch(e){}
+  try{if(navigator.share){await navigator.share({text:fullInvite()});return}}catch(e){if(e&&e.name==='AbortError')return}
+  if(await copyText(fullInvite()))toast('Приглашение скопировано — вставь его в любой мессенджер 💌');
+  showLinkBox();
+}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  try{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}
+}
+async function copyLink(){toast(await copyText(fullInvite())?'Скопировано — вставь в чат с партнёром 💌':'Выдели ссылку пальцем и скопируй')}
 let POLL=null;
 function showWait(st){
   const name=otherName();
   $('w-go').style.display='none';
   if(st&&st.status==='error'){
     $('w-emo').textContent='😔';$('w-title').textContent='Разбор не получился';$('w-text').textContent='Нейросеть не ответила. Ваши ответы сохранены — нажмите «Попробовать ещё раз».';
-    $('w-share').style.display='none';$('w-retry').style.display='';$('w-foot').textContent='';
+    $('w-share').style.display='none';$('w-share2').style.display='none';$('w-linkbox').style.display='none';$('w-retry').style.display='';$('w-foot').textContent='';
   }else if(st&&st.status==='analyzing'){
     $('w-emo').textContent='💞';$('w-title').textContent='Вы оба ответили!';$('w-text').textContent='Нейросеть пишет ваш разбор, это 1–2 минуты. Можно закрыть страницу — разбор будет ждать по этой же ссылке.';
-    $('w-share').style.display='none';$('w-retry').style.display='none';$('w-foot').textContent='';
+    $('w-share').style.display='none';$('w-share2').style.display='none';$('w-linkbox').style.display='none';$('w-retry').style.display='none';$('w-foot').textContent='';
   }else{
     $('w-emo').textContent='⏳';$('w-title').textContent=`Ждём, пока ${name} ответит`;
     $('w-text').textContent=`Твои ответы сохранены 🤍 Как только ${name} пройдёт тест, нейросеть сделает разбор, и он появится здесь. Можно закрыть страницу и вернуться позже по этой же ссылке${uidNow()?' — а ещё мы пришлём разбор в бот в MAX':''}.`;
-    $('w-share').style.display='';$('w-share').textContent='Отправить ссылку ещё раз';$('w-retry').style.display='none';
+    $('w-share').style.display='';$('w-share').textContent=MX()?'💬 Отправить ссылку в MAX ещё раз':'Отправить ссылку ещё раз';$('w-retry').style.display='none';
+    $('w-share2').style.display=MX()?'':'none';showLinkBox();
     $('w-foot').textContent='';
   }
   go('s-wait');
@@ -457,7 +487,7 @@ function showInvite(){
   const inv=S.me==='she'?S.n2:S.n1;
   $('w-emo').textContent='💌';$('w-title').textContent=`${inv} зовёт тебя пройти тест на совместимость`;
   $('w-text').textContent=`Ответь на 14 вопросов о ваших отношениях. Твои ответы ${inv} не увидит — их прочитает только нейросеть. Когда вы оба ответите, она сделает общий разбор вашей пары.`;
-  $('w-share').style.display='none';$('w-retry').style.display='none';$('w-go').style.display='';
+  $('w-share').style.display='none';$('w-share2').style.display='none';$('w-linkbox').style.display='none';$('w-retry').style.display='none';$('w-go').style.display='';
   $('w-go').textContent=`Я ${myName()}, начинаю`;$('w-go').className='btn '+(S.me==='she'?'she':'he');$('w-foot').textContent='Около 5 минут';
   go('s-wait');
 }
@@ -590,6 +620,12 @@ async function share(){
 }
 ping();
 // продолжить с того места, где остановились
+const startParam=()=>{try{return (window.WebApp&&window.WebApp.initDataUnsafe&&window.WebApp.initDataUnsafe.start_param)||''}catch(e){return ''}};
+window.addEventListener('load',()=>{ // мини-приложение MAX, открытое по ссылке-приглашению ?startapp=pair_…
+  const sp=startParam();
+  if(!hp.get('pair')&&/^pair_[A-Za-z0-9_-]{6,40}$/.test(sp)&&!(S&&S.code===sp.slice(5)))openPair(sp.slice(5));
+  try{window.WebApp&&window.WebApp.ready&&window.WebApp.ready()}catch(e){}
+});
 if(hp.get('pair'))openPair(hp.get('pair'));
 else if(S&&S.n1){
   if(S.res)show();

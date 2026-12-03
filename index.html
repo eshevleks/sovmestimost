@@ -145,6 +145,18 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
       </div>
       <label for="since" class="wide">Когда вы начали встречаться? <span>(примерно, необязательно)</span></label>
       <input id="since" placeholder="например: лето 2022 или 14 февраля 2023" maxlength="40" autocomplete="off">
+      <label class="wide">Как проходите?</label>
+      <div class="styles">
+        <button class="sty md on" data-md="local" onclick="setMode(this)">👫 Вместе<small>на одном телефоне</small></button>
+        <button class="sty md" data-md="remote" onclick="setMode(this)">📲 На расстоянии<small>партнёр пройдёт у себя</small></button>
+      </div>
+      <div id="whobox" hidden>
+        <label class="wide">Кто ты?</label>
+        <div class="styles">
+          <button class="sty wh on" data-wh="she" onclick="setWho(this)">👩 Я — она</button>
+          <button class="sty wh" data-wh="he" onclick="setWho(this)">👨 Я — он</button>
+        </div>
+      </div>
       <label class="wide">Стиль разбора</label>
       <div class="styles">
         <button class="sty on" data-st="soft" onclick="setStyle(this)">😊 Обычный<small>тёпло и бережно</small></button>
@@ -168,6 +180,19 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
       <h2 id="p-title"></h2>
       <p id="p-text"></p>
       <button class="btn" id="p-btn" onclick="beginTurn()">Начать</button>
+    </div>
+  </section>
+
+  <!-- Ссылка для партнёра / ожидание / приглашение -->
+  <section class="screen" id="s-wait">
+    <div class="pass">
+      <div class="big" id="w-emo">📲</div>
+      <h2 id="w-title"></h2>
+      <p id="w-text"></p>
+      <button class="btn" id="w-share" onclick="sharePair()">Отправить ссылку партнёру</button>
+      <button class="btn ghost" id="w-go" onclick="beginTurn()">Ответить на свои вопросы</button>
+      <button class="btn ghost" id="w-retry" onclick="retryPair()" style="display:none">Попробовать ещё раз</button>
+      <p class="foot" id="w-foot"></p>
     </div>
   </section>
 
@@ -322,7 +347,10 @@ async function ping(){
   API_OK=false;return false;
 }
 function noBot(text){if(text)$('nobot-t').textContent=text;$('nobot').hidden=false;$('nobot').scrollIntoView({behavior:'smooth',block:'center'})}
-function setStyle(b){STYLE=b.dataset.st;document.querySelectorAll('.sty').forEach(x=>x.classList.toggle('on',x===b))}
+let MODE='local',ME='she';
+function setMode(b){MODE=b.dataset.md;document.querySelectorAll('.sty.md').forEach(x=>x.classList.toggle('on',x===b));$('whobox').hidden=MODE!=='remote'}
+function setWho(b){ME=b.dataset.wh;document.querySelectorAll('.sty.wh').forEach(x=>x.classList.toggle('on',x===b))}
+function setStyle(b){STYLE=b.dataset.st;document.querySelectorAll('.sty[data-st]').forEach(x=>x.classList.toggle('on',x===b))}
 async function startTest(){
   if(API_OK!==true){$('startbtn').textContent='Проверяю связь…';await ping();$('startbtn').textContent='Начать тест ♥';
     if(!API_OK){noBot('Не получилось связаться с нейросетью. Подождите пару минут и попробуйте снова — или откройте тест кнопкой «Пройти тест» в нашем боте.');return}}
@@ -332,14 +360,112 @@ async function startTest(){
   if(!a||!b){$('err').textContent='Введите обе даты рождения в виде дд.мм.гггг';return}
   $('err').textContent='';
   S={n1,n2,d1:$('d1').value,d2:$('d2').value,since:$('since').value.trim(),style:STYLE,who:'she',i:0,she:Array(14).fill(null),he:Array(14).fill(null),res:null};
+  if(MODE==='remote'){
+    $('startbtn').textContent='Создаю ссылку…';
+    try{
+      const r=await fetch(apiBase()+'/pair/create',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({info:{n1,n2,d1:S.d1,d2:S.d2,since:S.since,style:STYLE},me:ME,uid:uidNow()})});
+      const j=await r.json();if(!r.ok||!j.code)throw new Error(j.error||r.status);
+      Object.assign(S,{mode:'remote',role:'init',me:ME,who:ME,code:j.code,key:j.key});
+    }catch(e){$('startbtn').textContent='Начать тест ♥';$('err').textContent=String(e.message)==='limit'?'Слишком много попыток, попробуйте через час.':'Не получилось создать ссылку, попробуйте ещё раз.';return}
+    $('startbtn').textContent='Начать тест ♥';save();showShare();return;
+  }
   save();showPass();
+}
+const apiBase=()=>API.replace(/\/$/,'');
+const uidNow=()=>hp.get('u')||store.get('sovm_u')||'';
+const pairLink=()=>location.origin+location.pathname+'#pair='+S.code;
+const myName=()=>S.me==='she'?S.n1:S.n2, otherName=()=>S.me==='she'?S.n2:S.n1;
+function showShare(){
+  $('w-emo').textContent='📲';$('w-title').textContent='Отправь ссылку партнёру';
+  $('w-text').textContent=`${otherName()} ответит на свои 14 вопросов на своём телефоне — ваши ответы друг другу не видны. Когда пройдёте оба, нейросеть сделает разбор и покажет его вам обоим.`;
+  $('w-share').style.display='';$('w-go').style.display='';$('w-retry').style.display='none';
+  $('w-go').textContent='Ответить на свои вопросы';$('w-go').className='btn '+(S.me==='she'?'she':'he');
+  $('w-foot').textContent='Ссылку можно отправить и позже — она будет на экране ожидания.';go('s-wait');
+}
+async function sharePair(){
+  const txt=`Я прохожу тест на совместимость для нашей пары 💞 Пройди и ты — нейросеть сравнит наши ответы и сделает разбор. Мои ответы ты не увидишь, а я твои 🙈\n${pairLink()}`;
+  try{if(navigator.share){await navigator.share({text:txt});return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(txt);toast('Ссылка скопирована — отправь её партнёру 💌')}catch(e){prompt('Скопируй и отправь партнёру:',txt)}
+}
+let POLL=null;
+function showWait(st){
+  const name=otherName();
+  $('w-go').style.display='none';
+  if(st&&st.status==='error'){
+    $('w-emo').textContent='😔';$('w-title').textContent='Разбор не получился';$('w-text').textContent='Нейросеть не ответила. Ваши ответы сохранены — нажмите «Попробовать ещё раз».';
+    $('w-share').style.display='none';$('w-retry').style.display='';$('w-foot').textContent='';
+  }else if(st&&st.status==='analyzing'){
+    $('w-emo').textContent='💞';$('w-title').textContent='Вы оба ответили!';$('w-text').textContent='Нейросеть пишет ваш разбор, это 1–2 минуты. Можно закрыть страницу — разбор будет ждать по этой же ссылке.';
+    $('w-share').style.display='none';$('w-retry').style.display='none';$('w-foot').textContent='';
+  }else{
+    $('w-emo').textContent='⏳';$('w-title').textContent=`Ждём, пока ${name} ответит`;
+    $('w-text').textContent=`Твои ответы сохранены 🤍 Как только ${name} пройдёт тест, нейросеть сделает разбор, и он появится здесь. Можно закрыть страницу и вернуться позже по этой же ссылке${uidNow()?' — а ещё мы пришлём разбор в бот в MAX':''}.`;
+    $('w-share').style.display='';$('w-share').textContent='Отправить ссылку ещё раз';$('w-retry').style.display='none';
+    $('w-foot').textContent='';
+  }
+  go('s-wait');
+  clearTimeout(POLL);POLL=setTimeout(pollPair,5000);
+}
+async function pollPair(){
+  if(!S||!S.code)return;
+  if(!document.getElementById('s-wait').classList.contains('on'))return;
+  try{
+    if(API_OK!==true)await ping();
+    const r=await fetch(apiBase()+'/pair/'+S.code+'?t='+Date.now());const j=await r.json();
+    if(j.status==='done'&&j.result){S.res=j.result;save();show();return}
+    showWait(j);return;
+  }catch(e){}
+  clearTimeout(POLL);POLL=setTimeout(pollPair,8000);
+}
+async function retryPair(){try{await fetch(apiBase()+'/pair/retry',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({code:S.code})})}catch(e){}showWait({status:'analyzing'})}
+async function submitPair(){
+  $('q-next').disabled=true;$('q-next').textContent='Сохраняю…';
+  const qs=Q.map((q,j)=>({sphere:q.s,q:q[S.me][0],a:S[S.me][j]&&S[S.me][j].v}));
+  try{
+    if(API_OK!==true&&!(await ping()))throw new Error('net');
+    const r=await fetch(apiBase()+'/pair/answers',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({code:S.code,role:S.me,key:S.key||'',answers:qs,uid:uidNow()})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
+    S.submitted=true;save();
+    if(j.status==='done'&&j.result){S.res=j.result;save();show();return}
+    showWait(j);
+  }catch(e){
+    $('q-next').disabled=false;$('q-next').textContent='Готово, отправить ответы';
+    toast(String(e.message)==='taken'?'На эту ссылку уже ответили 🙈':'Не получилось отправить, попробуйте ещё раз');
+  }
+}
+async function openPair(code){
+  if(S&&S.code===code){ // уже были здесь
+    if(S.res)return show();
+    if(S.submitted)return showWait();
+    return S[S.who].some(Boolean)?showQ():(S.role==='init'?showShare():showInvite());
+  }
+  go('s-load');$('step').textContent='Открываю приглашение…';
+  if(API_OK!==true)await ping();
+  try{
+    const r=await fetch(apiBase()+'/pair/'+code+'?t='+Date.now());const j=await r.json();if(!r.ok)throw new Error(j.error);
+    const i=j.info,me=j.me==='she'?'he':'she';
+    S={n1:i.n1,n2:i.n2,d1:i.d1,d2:i.d2,since:i.since||'',style:i.style||'soft',mode:'remote',role:'partner',me,who:me,code,i:0,she:Array(14).fill(null),he:Array(14).fill(null),res:null};
+    if(j.status==='done'&&j.result){S.res=j.result;save();return show()}
+    if(j[me+'_done']){S.submitted=true;save();return showWait(j)}
+    save();showInvite();
+  }catch(e){
+    $('e-text').textContent='Не получилось открыть приглашение. Проверьте ссылку или попробуйте через пару минут.';$('e-bot').style.display='none';go('s-err');
+  }
+}
+function showInvite(){
+  const inv=S.me==='she'?S.n2:S.n1;
+  $('w-emo').textContent='💌';$('w-title').textContent=`${inv} зовёт тебя пройти тест на совместимость`;
+  $('w-text').textContent=`Ответь на 14 вопросов о ваших отношениях. Твои ответы ${inv} не увидит — их прочитает только нейросеть. Когда вы оба ответите, она сделает общий разбор вашей пары.`;
+  $('w-share').style.display='none';$('w-retry').style.display='none';$('w-go').style.display='';
+  $('w-go').textContent=`Я ${myName()}, начинаю`;$('w-go').className='btn '+(S.me==='she'?'she':'he');$('w-foot').textContent='Около 5 минут';
+  go('s-wait');
 }
 function showPass(){
   const she=S.who==='she';
   $('p-emo').textContent=she?'👩':'👨';
-  $('p-title').textContent=she?`Первой отвечает ${S.n1}`:`Теперь очередь ${S.n2}`;
+  $('p-title').textContent=she?`Первой отвечает ${S.n1}`:`Теперь отвечает ${S.n2}`;
   $('p-text').textContent=she?`${S.n2}, не подглядывай 🙈 Ответы друг друга вы не увидите — их прочитает только нейросеть.`:
-    `Спасибо, ${S.n1}! Передай телефон ${S.n2}. Твои ответы скрыты — их увидит только нейросеть.`;
+    `Спасибо, ${S.n1}! Передай телефон партнёру. Твои ответы скрыты — их увидит только нейросеть.`;
   $('p-btn').className='btn '+(she?'she':'he');
   $('p-btn').textContent=she?`Я ${S.n1}, начинаю`:`Я ${S.n2}, начинаю`;
   go('s-pass');
@@ -349,13 +475,13 @@ function cur(){return S[S.who][S.i]}
 function showQ(){
   const she=S.who==='she',q=Q[S.i][S.who],name=she?S.n1:S.n2,isOpt=Array.isArray(q[1]);
   $('turn').className='turn '+S.who;$('t-ava').textContent=she?'👩':'👨';$('q-ava').textContent=she?'👩':'👨';
-  $('t-step').textContent=`${she?'Первый':'Второй'} ход · вопрос ${S.i+1} из 14`;
+  $('t-step').textContent=S.mode==='remote'?`Твои вопросы · вопрос ${S.i+1} из 14`:`${she?'Первый':'Второй'} ход · вопрос ${S.i+1} из 14`;
   $('t-who').textContent=`Сейчас отвечает ${name}`;
   $('t-prog').style.width=((S.i)/14*100)+'%';
   $('q-back').hidden=S.i===0;
   $('q-title').textContent=q[0];
   $('q-box').className='abox '+S.who;$('q-name').textContent=name;
-  $('q-next').className='btn '+S.who;$('q-next').textContent=S.i===13?(she?'Готово, передать ход':'Готово, получить разбор'):'Далее';
+  $('q-next').className='btn '+S.who;$('q-next').textContent=S.i===13?(S.mode==='remote'?'Готово, отправить ответы':she?'Готово, передать ход':'Готово, получить разбор'):'Далее';
   const a=cur();
   if(isOpt){
     $('q-text').style.display='none';
@@ -386,10 +512,11 @@ function answer(){
   return {v:q[1][k]};
 }
 function check(){$('q-next').disabled=!answer()}
-['q-text','q-owntext'].forEach(id=>$(id).addEventListener('input',check));
+['q-text','q-owntext'].forEach(id=>$(id).addEventListener('input',()=>{check();const a=answer();if(S&&a){S[S.who][S.i]=a;save()}}));
 function nextQ(){
   const a=answer();if(!a)return;S[S.who][S.i]=a;
   if(S.i<13){S.i++;save();showQ();return}
+  if(S.mode==='remote'){save();submitPair();return}
   if(S.who==='she'){S.who='he';S.i=0;save();showPass();return}
   save();analyze();
 }
@@ -451,7 +578,7 @@ function show(){
 }
 function plural(n,a,b,c){const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<10||h>=20)?b:c}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function again(){S=null;store.del('sovm_state');['n1','n2','d1','d2','since'].forEach(id=>$(id).value='');go('s-form')}
+function again(){S=null;store.del('sovm_state');if(location.hash.includes('pair='))history.replaceState(null,'',location.pathname);['n1','n2','d1','d2','since'].forEach(id=>$(id).value='');go('s-form')}
 function toForm(){if(S&&S.n1){$('n1').value=S.n1;$('n2').value=S.n2;$('d1').value=S.d1;$('d2').value=S.d2;$('since').value=S.since}go('s-form')}
 function openBot(){location.href=BOT_URL}
 function toast(t){$('toast').textContent=t;$('toast').classList.add('on');setTimeout(()=>$('toast').classList.remove('on'),2200)}
@@ -462,9 +589,12 @@ async function share(){
 }
 ping();
 // продолжить с того места, где остановились
-if(S&&S.n1){
+if(hp.get('pair'))openPair(hp.get('pair'));
+else if(S&&S.n1){
   if(S.res)show();
+  else if(S.mode==='remote'){if(S.submitted)showWait();else if(S[S.who].some(Boolean))showQ();else if(S.role==='init')showShare();else showInvite()}
   else if(S.he[13])analyze();
+  else if(S.who==='he'&&!S.he.some(Boolean))showPass();
   else if(S[S.who].some(Boolean)||S.who==='he')showQ();
 }
 try{window.WebApp&&window.WebApp.ready&&window.WebApp.ready()}catch(e){}

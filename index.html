@@ -305,17 +305,27 @@ let S=store.get('sovm_state')||null;
 const save=()=>store.set('sovm_state',S);
 
 let STYLE='soft',API_OK=null;
+async function alive(u){
+  if(!u)return false;
+  try{const c=new AbortController();setTimeout(()=>c.abort(),9000);const r=await fetch(u.replace(/\/$/,'')+'/',{signal:c.signal});return r.ok}catch(e){return false}
+}
+async function published(){ // актуальный адрес нейросети, который сервер сам выкладывает рядом со страницей
+  for(const u of ['./api.json?t='+Date.now(),'https://raw.githubusercontent.com/eshevleks/sovmestimost/main/api.json?t='+Date.now()]){
+    try{const r=await fetch(u,{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.api)return j.api}}catch(e){}
+  }
+  return '';
+}
 async function ping(){
-  if(!API){API_OK=false;return false}
-  try{const c=new AbortController();setTimeout(()=>c.abort(),9000);const r=await fetch(API.replace(/\/$/,'')+'/',{signal:c.signal});API_OK=r.ok}catch(e){API_OK=false}
-  return API_OK;
+  if(await alive(API)){API_OK=true;return true}
+  const u=await published();
+  if(u&&u!==API&&await alive(u)){API=u;store.set('sovm_api',u);API_OK=true;return true}
+  API_OK=false;return false;
 }
 function noBot(text){if(text)$('nobot-t').textContent=text;$('nobot').hidden=false;$('nobot').scrollIntoView({behavior:'smooth',block:'center'})}
 function setStyle(b){STYLE=b.dataset.st;document.querySelectorAll('.sty').forEach(x=>x.classList.toggle('on',x===b))}
 async function startTest(){
-  if(!API){noBot();return}
   if(API_OK!==true){$('startbtn').textContent='Проверяю связь…';await ping();$('startbtn').textContent='Начать тест ♥';
-    if(!API_OK){noBot('Не получилось связаться с нейросетью. Откройте тест заново кнопкой «Пройти тест» в нашем боте — так подключится свежий адрес.');return}}
+    if(!API_OK){noBot('Не получилось связаться с нейросетью. Подождите пару минут и попробуйте снова — или откройте тест кнопкой «Пройти тест» в нашем боте.');return}}
   $('nobot').hidden=true;
   const n1=$('n1').value.trim(),n2=$('n2').value.trim(),a=dob($('d1')),b=dob($('d2'));
   if(!n1||!n2){$('err').textContent='Впишите оба имени 🙂';return}
@@ -387,8 +397,8 @@ function prevQ(){const a=answer();if(a)S[S.who][S.i]=a;if(S.i>0){S.i--;save();sh
 
 const STEPS=['Читаю ваши ответы…','Составляю портрет '+'каждого…','Сравниваю, как вы видите друг друга…','Разбираю языки любви…','Смотрю, как вы ссоритесь и миритесь…','Ищу, где вы совпадаете…','Смотрю на быт и деньги…','Разбираю доверие и ревность…','Делаю прогноз…','Составляю план на месяц…','Пишу ваш разбор…','Ещё чуть-чуть, разбор большой…'];
 async function analyze(){
-  if(!API){$('e-text').textContent='Чтобы получить разбор от нейросети, откройте тест по кнопке в нашем боте — ваши ответы сохранятся.';$('e-bot').style.display='';go('s-err');return}
-  go('s-load');let i=0;$('step').textContent=STEPS[0];
+  go('s-load');
+  if(API_OK!==true&&!(await ping())){$('e-text').textContent='Не получилось связаться с нейросетью. Ваши ответы сохранены — подождите пару минут и нажмите «Попробовать ещё раз».';$('e-bot').style.display='none';go('s-err');return}let i=0;$('step').textContent=STEPS[0];
   const iv=setInterval(()=>{i=Math.min(i+1,STEPS.length-1);$('step').textContent=STEPS[i]},7000);
   const qs=k=>Q.map((q,j)=>({sphere:q.s,q:q[k][0],a:S[k][j]&&S[k][j].v}));
   const body={she:{name:S.n1,dob:S.d1,answers:qs('she')},he:{name:S.n2,dob:S.d2,answers:qs('he')},since:S.since,style:S.style||'soft',uid:hp.get('u')||store.get('sovm_u')||''};

@@ -132,7 +132,7 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
   <section class="screen on" id="s-form">
     <div class="panel">
       <h1 class="ptitle">ДАННЫЕ ВАШЕЙ ПАРЫ</h1>
-      <p class="psub">Вы по очереди ответите на 14 вопросов, а нейросеть сравнит ответы и покажет совместимость по 7 сферам отношений.</p>
+      <p class="psub">Вы по очереди ответите на 14 вопросов, а мы сравним ваши ответы и покажем совместимость по 7 сферам отношений.</p>
       <div class="duo">
         <div class="who she">
           <div class="whohead"><span class="ava">👩</span><b>Она</b></div>
@@ -167,7 +167,7 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
       <div class="err" id="err"></div>
       <div class="nobot" id="nobot" hidden>
         <b>Откройте тест через бота 💞</b>
-        <p id="nobot-t">Разбор пишет нейросеть, а подключается она, только когда тест открыт кнопкой «Пройти тест» в нашем боте в MAX. Иначе ваши ответы не получится разобрать.</p>
+        <p id="nobot-t">Откройте тест кнопкой «Пройти тест» в нашем боте в MAX — так ваш разбор точно получится.</p>
         <button class="btn" onclick="openBot()">Открыть бота</button>
       </div>
       <button class="btn big" id="startbtn" onclick="startTest()">Начать тест ♥</button>
@@ -234,7 +234,7 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
   <section class="screen" id="s-err">
     <div class="errbox">
       <div style="font-size:54px">😔</div>
-      <p id="e-text">Не получилось связаться с нейросетью. Ваши ответы сохранены — попробуйте ещё раз.</p>
+      <p id="e-text">Что-то пошло не так. Ваши ответы сохранены — попробуйте ещё раз.</p>
       <button class="btn" onclick="analyze()">Попробовать ещё раз</button>
       <button class="btn ghost" id="e-bot" onclick="openBot()">Открыть тест через бота</button>
     </div>
@@ -271,7 +271,7 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
       <button class="btn" onclick="share()">Поделиться результатом</button>
       <button class="btn ghost" onclick="again()">Пройти заново</button>
     </div>
-    <p class="foot" id="r-foot">Разбор составлен нейросетью по вашим ответам и носит развлекательный характер.</p>
+    <p class="foot" id="r-foot">Разбор составлен по вашим ответам и носит развлекательный характер.</p>
   </section>
 </div>
 <div class="toast" id="toast"></div>
@@ -340,7 +340,7 @@ async function alive(u){
   if(!u)return false;
   try{const c=new AbortController();setTimeout(()=>c.abort(),9000);const r=await fetch(u.replace(/\/$/,'')+'/',{signal:c.signal});return r.ok}catch(e){return false}
 }
-async function published(){ // актуальный адрес нейросети, который сервер сам выкладывает рядом со страницей
+async function published(){ // актуальный адрес сервера, который он сам выкладывает рядом со страницей
   for(const u of ['./api.json?t='+Date.now(),'https://raw.githubusercontent.com/eshevleks/sovmestimost/main/api.json?t='+Date.now()]){
     try{const r=await fetch(u,{cache:'no-store'});if(r.ok){const j=await r.json();if(j&&j.api)return j.api}}catch(e){}
   }
@@ -359,7 +359,7 @@ function setWho(b){ME=b.dataset.wh;document.querySelectorAll('.sty.wh').forEach(
 function setStyle(b){STYLE=b.dataset.st;document.querySelectorAll('.sty[data-st]').forEach(x=>x.classList.toggle('on',x===b))}
 async function startTest(){
   if(API_OK!==true){$('startbtn').textContent='Проверяю связь…';await ping();$('startbtn').textContent='Начать тест ♥';
-    if(!API_OK){noBot('Не получилось связаться с нейросетью. Подождите пару минут и попробуйте снова — или откройте тест кнопкой «Пройти тест» в нашем боте.');return}}
+    if(!API_OK){noBot('Сейчас тест недоступен. Подождите пару минут и попробуйте снова — или откройте тест кнопкой «Пройти тест» в нашем боте.');return}}
   $('nobot').hidden=true;
   const n1=$('n1').value.trim(),n2=$('n2').value.trim(),a=dob($('d1')),b=dob($('d2'));
   if(!n1||!n2){$('err').textContent='Впишите оба имени 🙂';return}
@@ -384,13 +384,13 @@ const pairLink=()=>location.origin+location.pathname+'#pair='+S.code;
 const myName=()=>S.me==='she'?S.n1:S.n2, otherName=()=>S.me==='she'?S.n2:S.n1;
 function showShare(){
   $('w-emo').textContent='📲';$('w-title').textContent='Отправь ссылку партнёру';
-  $('w-text').textContent=`${otherName()} ответит на свои 14 вопросов на своём телефоне — ваши ответы друг другу не видны. Когда пройдёте оба, нейросеть сделает разбор и покажет его вам обоим.`;
+  $('w-text').textContent=`${otherName()} ответит на свои 14 вопросов на своём телефоне — ваши ответы друг другу не видны. Когда пройдёте оба, вы получите общий разбор вашей пары.`;
   $('w-share').style.display='';$('w-go').style.display='';$('w-retry').style.display='none';
   $('w-share').textContent=MX()?'💬 Отправить партнёру в MAX':'Отправить ссылку партнёру';$('w-share2').style.display=MX()?'':'none';showLinkBox();
   $('w-go').textContent='Ответить на свои вопросы';$('w-go').className='btn '+(S.me==='she'?'she':'he');
   $('w-foot').textContent='Ссылку можно отправить и позже — она будет на экране ожидания.';go('s-wait');
 }
-const INV='Я прохожу тест на совместимость для нашей пары 💞 Пройди и ты — нейросеть сравнит наши ответы и сделает разбор. Мои ответы ты не увидишь, а я твои 🙈';
+const INV='Я прохожу тест на совместимость для нашей пары 💞 Пройди и ты — тогда мы узнаем, насколько подходим друг другу. Мои ответы ты не увидишь, а я твои 🙈';
 const maxLink=()=>`${BOT_URL}?start=pair_${S.code}`;
 const fullInvite=()=>`${INV}\n\nЕсли у тебя есть MAX — открой через бота, разбор придёт прямо туда:\n${maxLink()}\n\nИли просто на сайте:\n${pairLink()}`;
 function showLinkBox(){$('w-link').textContent=pairLink();$('w-linkbox').style.display=''}
@@ -422,14 +422,14 @@ function showWait(st){
   const name=otherName();
   $('w-go').style.display='none';
   if(st&&st.status==='error'){
-    $('w-emo').textContent='😔';$('w-title').textContent='Разбор не получился';$('w-text').textContent='Нейросеть не ответила. Ваши ответы сохранены — нажмите «Попробовать ещё раз».';
+    $('w-emo').textContent='😔';$('w-title').textContent='Разбор не получился';$('w-text').textContent='Что-то пошло не так. Ваши ответы сохранены — нажмите «Попробовать ещё раз».';
     $('w-share').style.display='none';$('w-share2').style.display='none';$('w-linkbox').style.display='none';$('w-retry').style.display='';$('w-foot').textContent='';
   }else if(st&&st.status==='analyzing'){
-    $('w-emo').textContent='💞';$('w-title').textContent='Вы оба ответили!';$('w-text').textContent='Нейросеть пишет ваш разбор, это 1–2 минуты. Можно закрыть страницу — разбор будет ждать по этой же ссылке.';
+    $('w-emo').textContent='💞';$('w-title').textContent='Вы оба ответили!';$('w-text').textContent='Готовим ваш разбор, это 1–2 минуты. Можно закрыть страницу — разбор будет ждать по этой же ссылке.';
     $('w-share').style.display='none';$('w-share2').style.display='none';$('w-linkbox').style.display='none';$('w-retry').style.display='none';$('w-foot').textContent='';
   }else{
     $('w-emo').textContent='⏳';$('w-title').textContent=`Ждём, пока ${name} ответит`;
-    $('w-text').textContent=`Твои ответы сохранены 🤍 Как только ${name} пройдёт тест, нейросеть сделает разбор, и он появится здесь. Можно закрыть страницу и вернуться позже по этой же ссылке${uidNow()?' — а ещё мы пришлём разбор в бот в MAX':''}.`;
+    $('w-text').textContent=`Твои ответы сохранены 🤍 Как только ${name} пройдёт тест, ваш разбор появится здесь. Можно закрыть страницу и вернуться позже по этой же ссылке${uidNow()?' — а ещё мы пришлём разбор в бот в MAX':''}.`;
     $('w-share').style.display='';$('w-share').textContent=MX()?'💬 Отправить ссылку в MAX ещё раз':'Отправить ссылку ещё раз';$('w-retry').style.display='none';
     $('w-share2').style.display=MX()?'':'none';showLinkBox();
     $('w-foot').textContent='';
@@ -486,7 +486,7 @@ async function openPair(code){
 function showInvite(){
   const inv=S.me==='she'?S.n2:S.n1;
   $('w-emo').textContent='💌';$('w-title').textContent=`${inv} зовёт тебя пройти тест на совместимость`;
-  $('w-text').textContent=`Ответь на 14 вопросов о ваших отношениях. Твои ответы ${inv} не увидит — их прочитает только нейросеть. Когда вы оба ответите, она сделает общий разбор вашей пары.`;
+  $('w-text').textContent=`Ответь на 14 вопросов о ваших отношениях. Твои ответы ${inv} не увидит — они останутся тайной. Когда вы оба ответите, вы получите общий разбор вашей пары.`;
   $('w-share').style.display='none';$('w-share2').style.display='none';$('w-linkbox').style.display='none';$('w-retry').style.display='none';$('w-go').style.display='';
   $('w-go').textContent=`Я ${myName()}, начинаю`;$('w-go').className='btn '+(S.me==='she'?'she':'he');$('w-foot').textContent='Около 5 минут';
   go('s-wait');
@@ -495,8 +495,8 @@ function showPass(){
   const she=S.who==='she';
   $('p-emo').textContent=she?'👩':'👨';
   $('p-title').textContent=she?`Первой отвечает ${S.n1}`:`Теперь отвечает ${S.n2}`;
-  $('p-text').textContent=she?`${S.n2}, не подглядывай 🙈 Ответы друг друга вы не увидите — их прочитает только нейросеть.`:
-    `Спасибо, ${S.n1}! Передай телефон партнёру. Твои ответы скрыты — их увидит только нейросеть.`;
+  $('p-text').textContent=she?`${S.n2}, не подглядывай 🙈 Ответы друг друга вы не увидите — они останутся тайной.`:
+    `Спасибо, ${S.n1}! Передай телефон партнёру. Твои ответы останутся тайной.`;
   $('p-btn').className='btn '+(she?'she':'he');
   $('p-btn').textContent=she?`Я ${S.n1}, начинаю`:`Я ${S.n2}, начинаю`;
   go('s-pass');
@@ -525,7 +525,7 @@ function showQ(){
   }else{
     $('q-opts').innerHTML='';$('q-own').hidden=true;
     $('q-text').style.display='';$('q-text').placeholder=q[1];$('q-text').value=a&&a.v||'';
-    $('q-hint').innerHTML='Не пытайтесь ответить «правильно» — отвечайте честно.<br>Ваши ответы прочитает только нейросеть — партнёр их не увидит.';
+    $('q-hint').innerHTML='Не пытайтесь ответить «правильно» — отвечайте честно.<br>Партнёр не увидит ваши ответы — они останутся тайной.';
   }
   check();go('s-q');
 }
@@ -556,7 +556,7 @@ function prevQ(){const a=answer();if(a)S[S.who][S.i]=a;if(S.i>0){S.i--;save();sh
 const STEPS=['Читаю ваши ответы…','Составляю портрет '+'каждого…','Сравниваю, как вы видите друг друга…','Разбираю языки любви…','Смотрю, как вы ссоритесь и миритесь…','Ищу, где вы совпадаете…','Смотрю на быт и деньги…','Разбираю доверие и ревность…','Делаю прогноз…','Составляю план на месяц…','Пишу ваш разбор…','Ещё чуть-чуть, разбор большой…'];
 async function analyze(){
   go('s-load');
-  if(API_OK!==true&&!(await ping())){$('e-text').textContent='Не получилось связаться с нейросетью. Ваши ответы сохранены — подождите пару минут и нажмите «Попробовать ещё раз».';$('e-bot').style.display='none';go('s-err');return}let i=0;$('step').textContent=STEPS[0];
+  if(API_OK!==true&&!(await ping())){$('e-text').textContent='Что-то пошло не так. Ваши ответы сохранены — подождите пару минут и нажмите «Попробовать ещё раз».';$('e-bot').style.display='none';go('s-err');return}let i=0;$('step').textContent=STEPS[0];
   const iv=setInterval(()=>{i=Math.min(i+1,STEPS.length-1);$('step').textContent=STEPS[i]},7000);
   const qs=k=>Q.map((q,j)=>({sphere:q.s,q:q[k][0],a:S[k][j]&&S[k][j].v}));
   const body={she:{name:S.n1,dob:S.d1,answers:qs('she')},he:{name:S.n2,dob:S.d2,answers:qs('he')},since:S.since,style:S.style||'soft',uid:hp.get('u')||store.get('sovm_u')||''};
@@ -575,7 +575,7 @@ async function analyze(){
     S.res=j;save();clearInterval(iv);show();
   }catch(e){
     clearInterval(iv);
-    $('e-text').textContent=String(e.message||'').startsWith('limit')?'Сегодня слишком много желающих 🙈 Попробуйте чуть позже — ваши ответы сохранены.':'Не получилось связаться с нейросетью. Ваши ответы сохранены — попробуйте ещё раз.';
+    $('e-text').textContent=String(e.message||'').startsWith('limit')?'Сегодня слишком много желающих 🙈 Попробуйте чуть позже — ваши ответы сохранены.':'Что-то пошло не так. Ваши ответы сохранены — попробуйте ещё раз.';
     $('e-bot').style.display='none';go('s-err');
   }
 }

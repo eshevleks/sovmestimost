@@ -83,6 +83,10 @@ input:focus{border-color:var(--pink)}
 .lock button{position:absolute;inset:0;margin:auto;height:44px;width:max-content;padding:0 18px;border:0;border-radius:22px;background:linear-gradient(90deg,#ff2f86,#8b3dff);color:#fff;font:700 14px M,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(255,47,134,.4)}
 .paycard{border:1.5px solid #ff4f9a;background:linear-gradient(160deg,#2a1230,#1a1424)}
 .paycard .btn.big{margin-top:14px}
+.stars{display:flex;gap:6px;justify-content:center;margin:6px 0 12px}
+.stars button{background:none;border:0;font-size:34px;color:#4a3f55;cursor:pointer;line-height:1;padding:2px}
+.stars button.on{color:#ffc94d}
+.revcard textarea{min-height:90px;margin-bottom:12px}
 .paidinfo{background:#1d1b22;border:1px solid #3a3342;border-radius:14px;padding:12px;margin-top:10px;color:#e2d4ea;font-size:14px;line-height:1.5}
 .paidinfo a{color:#ff86bd}
 #pay-state{color:#e8dcef;font-size:14.5px;line-height:1.5;margin-top:10px}
@@ -290,6 +294,15 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
     <div class="card" id="c-fc"><h3>🔮 Прогноз</h3><p id="r-fg"></p><p id="r-fr" style="margin-top:10px"></p></div>
     <div class="card" id="c-plan"><h3>🗓 План на месяц</h3><ul class="lst g" id="r-plan"></ul></div>
     <div class="card"><h3>🔑 Главный совет</h3><p id="r-tip"></p></div>
+    <div class="card revcard" id="revcard">
+      <h3>💬 Как вам ваш разбор?</h3>
+      <div id="rev-form">
+        <div class="stars" id="stars"><button data-s="1">★</button><button data-s="2">★</button><button data-s="3">★</button><button data-s="4">★</button><button data-s="5">★</button></div>
+        <textarea id="rev-text" maxlength="1500" placeholder="Что откликнулось, что удивило? Нам очень важно ваше мнение 🤍"></textarea>
+        <button class="btn" id="rev-send" onclick="sendReview()">Оставить отзыв</button>
+      </div>
+      <p class="hook" id="rev-thx" hidden>Спасибо за ваш отзыв! 💞 Нам очень приятно.</p>
+    </div>
     </div>
     <div style="margin-top:20px">
       <button class="btn" onclick="share()">Поделиться результатом</button>
@@ -393,7 +406,7 @@ async function startTest(){
   if(MODE==='remote'){
     $('startbtn').textContent='Создаю ссылку…';
     try{
-      const r=await fetch(apiBase()+'/pair/create',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({info:{n1,n2,d1:S.d1,d2:S.d2,since:S.since,style:STYLE},me:ME,uid:uidNow()})});
+      const r=await fetch(apiBase()+'/pair/create',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({info:{n1,n2,d1:S.d1,d2:S.d2,since:S.since,style:STYLE},me:ME,uid:uidNow(),src:srcNow()})});
       const j=await r.json();if(!r.ok||!j.code)throw new Error(j.error||r.status);
       Object.assign(S,{mode:'remote',role:'init',me:ME,who:ME,code:j.code,key:j.key});
     }catch(e){$('startbtn').textContent='Начать тест ♥';$('err').textContent=String(e.message)==='limit'?'Слишком много попыток, попробуйте через час.':'Не получилось создать ссылку, попробуйте ещё раз.';return}
@@ -403,6 +416,7 @@ async function startTest(){
 }
 const apiBase=()=>API.replace(/\/$/,'');
 const MX=()=>window.WebApp&&window.WebApp.initData?window.WebApp:null; // открыто внутри MAX
+const srcNow=()=>hp.get('src')||store.get('sovm_src')||'';
 const uidNow=()=>hp.get('u')||store.get('sovm_u')||(MX()&&MX().initDataUnsafe&&MX().initDataUnsafe.user?String(MX().initDataUnsafe.user.id):'');
 const pairLink=()=>location.origin+location.pathname+'#pair='+S.code;
 const myName=()=>S.me==='she'?S.n1:S.n2, otherName=()=>S.me==='she'?S.n2:S.n1;
@@ -583,7 +597,7 @@ async function analyze(){
   if(API_OK!==true&&!(await ping())){$('e-text').textContent='Что-то пошло не так. Ваши ответы сохранены — подождите пару минут и нажмите «Попробовать ещё раз».';$('e-bot').style.display='none';go('s-err');return}let i=0;$('step').textContent=STEPS[0];
   const iv=setInterval(()=>{i=Math.min(i+1,STEPS.length-1);$('step').textContent=STEPS[i]},7000);
   const qs=k=>Q.map((q,j)=>({sphere:q.s,q:q[k][0],a:S[k][j]&&S[k][j].v}));
-  const body={she:{name:S.n1,dob:S.d1,answers:qs('she')},he:{name:S.n2,dob:S.d2,answers:qs('he')},since:S.since,style:S.style||'soft',uid:hp.get('u')||store.get('sovm_u')||''};
+  const body={she:{name:S.n1,dob:S.d1,answers:qs('she')},he:{name:S.n2,dob:S.d2,answers:qs('he')},since:S.since,style:S.style||'soft',uid:uidNow(),src:srcNow()};
   try{
     const base=API.replace(/\/$/,'');
     const r=await fetch(base+'/start',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
@@ -604,6 +618,7 @@ async function analyze(){
   }
 }
 if(hp.get('u'))store.set('sovm_u',hp.get('u'));
+if(hp.get('src'))store.set('sovm_src',hp.get('src'));
 
 const BLUR='Здесь мы подробно разбираем, что стоит за этим в вашей паре, как это проявляется в обычные дни и в моменты напряжения, и что поможет вам понимать друг друга ещё лучше. А ещё — конкретная подсказка именно для вас двоих.';
 const LOCKED=[['together','📅 Ваша история'],['astro','✨ Ваша пара по звёздам'],['portrait_she','👩 Она в любви'],['portrait_he','👨 Он в любви'],['love_lang','💝 Языки любви'],['conflict','⚡ Как вы ссоритесь и миритесь'],['forecast','🔮 Прогноз и план на месяц']];
@@ -620,7 +635,7 @@ function show(){
   $('r-sum').textContent=r.summary||'';
   const sp=(r.spheres||[]).filter(x=>SPH[x.key]);
   $('scales').innerHTML=sp.map(x=>`<div class="scale"><div><span>${SPH[x.key]}</span><b>${x.pct}%</b></div><div class="bar"><i data-w="${x.pct}"></i></div></div>`).join('');
-  $('fullpart').style.display=full?'':'none';$('tzpart').style.display=full?'none':'';
+  $('fullpart').style.display=full?'':'none';if(full)reviewState();$('tzpart').style.display=full?'none':'';
   if(!full){
     const L=r.locked||{},nm=k=>k==='portrait_she'?'👩 '+S.n1+' в любви':k==='portrait_he'?'👨 '+S.n2+' в любви':null;
     $('tz-spheres').innerHTML=sp.map(x=>`<div class="sph"><div class="hd"><span>${SPH[x.key]}</span><b>${x.pct}%</b></div><div class="bar"><i data-w="${x.pct}"></i></div><p>${esc(x.text||'')}</p>${lockHtml()}</div>`).join('');
@@ -670,6 +685,19 @@ function pollReading(){
   if(!S||!S.res||S.res.full)return;
   const busy=S.res.status==='generating'||(S.res.pay_status==='pending'&&S.res.waiting);
   RPOLL=setTimeout(async()=>{await refreshReading();pollReading()},busy?4000:15000);
+}
+let STARS=0;
+document.addEventListener('click',e=>{const b=e.target.closest('#stars button');if(!b)return;STARS=+b.dataset.s;document.querySelectorAll('#stars button').forEach(x=>x.classList.toggle('on',+x.dataset.s<=STARS))});
+function reviewState(){const done=S&&S.rcode&&(store.get('sovm_rev')||[]).includes(S.rcode);$('rev-form').hidden=done;$('rev-thx').hidden=!done}
+async function sendReview(){
+  if(!STARS){toast('Поставьте оценку звёздочками ⭐');return}
+  $('rev-send').disabled=true;
+  try{
+    const r=await fetch(apiBase()+'/review',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({code:S.rcode,stars:STARS,text:$('rev-text').value.trim(),uid:uidNow()})});
+    if(!r.ok)throw 0;
+    const l=store.get('sovm_rev')||[];l.push(S.rcode);store.set('sovm_rev',l);reviewState();
+  }catch(e){toast('Не получилось отправить, попробуйте ещё раз')}
+  $('rev-send').disabled=false;
 }
 async function iPaid(){
   $('paidinfo').hidden=false;S.res.waiting=true;save();

@@ -83,6 +83,8 @@ input:focus{border-color:var(--pink)}
 .lock button{position:absolute;inset:0;margin:auto;height:44px;width:max-content;padding:0 18px;border:0;border-radius:22px;background:linear-gradient(90deg,#ff2f86,#8b3dff);color:#fff;font:700 14px M,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(255,47,134,.4)}
 .paycard{border:1.5px solid #ff4f9a;background:linear-gradient(160deg,#2a1230,#1a1424)}
 .paycard .btn.big{margin-top:14px}
+.paidinfo{background:#1d1b22;border:1px solid #3a3342;border-radius:14px;padding:12px;margin-top:10px;color:#e2d4ea;font-size:14px;line-height:1.5}
+.paidinfo a{color:#ff86bd}
 #pay-state{color:#e8dcef;font-size:14.5px;line-height:1.5;margin-top:10px}
 .hook{color:#e9e2ee;line-height:1.5;font-size:15px;margin-top:8px}
 /* --- стиль --- */
@@ -270,6 +272,8 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
         <ul class="lst" id="pay-list"></ul>
         <div id="pay-state"></div>
         <button class="btn big" id="paybtn" onclick="pay()">Открыть полный разбор — 500 ₽</button>
+        <button class="btn ghost" id="paidbtn" onclick="iPaid()">Я оплатил(а)</button>
+        <div class="paidinfo" id="paidinfo" hidden>Оплата проверяется в течение минуты — пожалуйста, подождите, полный разбор откроется здесь сам 🤍<br><br>Если что-то пошло не так, напишите в <a href="https://clck.ru/3QzKmd" target="_blank" rel="noopener" onclick="return supportLink(this.href)">службу поддержки</a> — поможем.</div>
         <p class="foot" style="margin-top:8px">Один раз — и полный разбор откроется у вас обоих 💞</p>
       </div>
     </div>
@@ -644,8 +648,9 @@ function show(){
 function payState(){
   const R=S.res;let t='';$('paybtn').style.display='';
   $('paybtn').textContent=`Открыть полный разбор — ${R.price||500} ₽`;
-  if(R.status==='generating'){t='✅ Оплата прошла! Пишем ваш полный разбор — это 1–2 минуты, страницу можно не закрывать.';$('paybtn').style.display='none'}
-  else if(R.status==='error'){t='Оплата прошла, но разбор не получился с первого раза. Нажмите кнопку — попробуем ещё раз.';$('paybtn').textContent='Попробовать ещё раз'}
+  $('paidbtn').style.display='';
+  if(R.status==='generating'){t='✅ Оплата прошла! Ваш полный разбор открывается — обычно это до 2 минут, страницу можно не закрывать.';$('paybtn').style.display='none';$('paidbtn').style.display='none';$('paidinfo').hidden=true}
+  else if(R.status==='error'){t='Оплата прошла ✅ Нажмите кнопку, чтобы открыть разбор.';$('paybtn').textContent='Открыть разбор';$('paidbtn').style.display='none'}
   else if(R.pay_status==='pending'&&R.waiting){t='⏳ Проверяем оплату…'}
   $('pay-state').textContent=t;
 }
@@ -666,6 +671,12 @@ function pollReading(){
   const busy=S.res.status==='generating'||(S.res.pay_status==='pending'&&S.res.waiting);
   RPOLL=setTimeout(async()=>{await refreshReading();pollReading()},busy?4000:15000);
 }
+async function iPaid(){
+  $('paidinfo').hidden=false;S.res.waiting=true;save();
+  try{const r=await fetch(apiBase()+'/reading/'+S.rcode+'?force=1&t='+Date.now());if(r.ok){const j=await r.json();j.waiting=true;S.res=j;save();if(j.full){show();return}payState()}}catch(e){}
+  pollReading();
+}
+function supportLink(u){const mx=MX();if(mx&&mx.openLink){mx.openLink(u);return false}return true}
 async function pay(){
   const R=S.res;if(!R||!S.rcode)return;
   if(R.status==='error'){try{await fetch(apiBase()+'/reading/retry',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({code:S.rcode})})}catch(e){}R.status='generating';payState();pollReading();return}

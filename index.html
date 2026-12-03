@@ -620,7 +620,8 @@ function show(){
   if(!full){
     const L=r.locked||{},nm=k=>k==='portrait_she'?'👩 '+S.n1+' в любви':k==='portrait_he'?'👨 '+S.n2+' в любви':null;
     $('tz-spheres').innerHTML=sp.map(x=>`<div class="sph"><div class="hd"><span>${SPH[x.key]}</span><b>${x.pct}%</b></div><div class="bar"><i data-w="${x.pct}"></i></div><p>${esc(x.text||'')}</p>${lockHtml()}</div>`).join('');
-    $('tz-locked').innerHTML=LOCKED.filter(([k])=>L[k]).map(([k,t])=>`<div class="card"><h3>${nm(k)||t}</h3><p class="hook">${esc(L[k])}</p>${lockHtml()}</div>`).join('');
+    const txt=k=>k==='astro'&&r.astro?r.astro:L[k];
+    $('tz-locked').innerHTML=LOCKED.filter(([k])=>txt(k)).map(([k,t])=>`<div class="card"><h3>${nm(k)||t}</h3><p class="hook">${esc(txt(k))}</p>${lockHtml()}</div>`).join('');
     $('pay-list').innerHTML=['Подробный разбор всех 7 сфер — с подсказками для вашей пары','Какие вы в любви: что каждому важно и чего он боится','Языки любви и как вам мириться без обид','Ваша история и что говорят звёзды о вашем союзе','Прогноз, сильные стороны и план на месяц'].map(t=>`<li>${t}</li>`).join('');
     payState();
   }

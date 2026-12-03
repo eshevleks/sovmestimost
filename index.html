@@ -383,7 +383,7 @@ function showShare(){
   $('w-foot').textContent='Ссылку можно отправить и позже — она будет на экране ожидания.';go('s-wait');
 }
 async function sharePair(){
-  const txt=`Я прохожу тест на совместимость для нашей пары 💞 Пройди и ты — нейросеть сравнит наши ответы и сделает разбор. Мои ответы ты не увидишь, а я твои 🙈\n${pairLink()}`;
+  const txt=`Я прохожу тест на совместимость для нашей пары 💞 Пройди и ты — нейросеть сравнит наши ответы и сделает разбор. Мои ответы ты не увидишь, а я твои 🙈\n\nЕсли у тебя есть MAX — открой через бота, разбор придёт прямо туда:\n${BOT_URL}?start=pair_${S.code}\n\nИли просто на сайте:\n${pairLink()}`;
   try{if(navigator.share){await navigator.share({text:txt});return}}catch(e){if(e&&e.name==='AbortError')return}
   try{await navigator.clipboard.writeText(txt);toast('Ссылка скопирована — отправь её партнёру 💌')}catch(e){prompt('Скопируй и отправь партнёру:',txt)}
 }

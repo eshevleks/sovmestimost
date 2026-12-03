@@ -143,8 +143,8 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
           <label for="d2">Дата рождения</label><input id="d2" class="date" placeholder="дд.мм.гггг" inputmode="numeric" maxlength="10" autocomplete="off">
         </div>
       </div>
-      <label for="since" class="wide">Когда вы начали встречаться? <span>(примерно, необязательно)</span></label>
-      <input id="since" placeholder="например: лето 2022 или 14 февраля 2023" maxlength="40" autocomplete="off">
+      <label for="since" class="wide">Когда вы начали встречаться? <span>(точная дата сделает разбор глубже)</span></label>
+      <input id="since" placeholder="лучше точную дату: 14.02.2023 — или «лето 2022»" maxlength="40" autocomplete="off">
       <label class="wide">Как проходите?</label>
       <div class="styles">
         <button class="sty md on" data-md="local" onclick="setMode(this)">👫 Вместе<small>на одном телефоне</small></button>
@@ -251,6 +251,7 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
     <p class="sub" id="together"></p>
     <div class="card"><h3>💌 Ваша пара</h3><p id="r-sum"></p></div>
     <div class="card"><h3>📊 По сферам</h3><div class="scales" id="scales"></div></div>
+    <div class="card" id="c-tog"><h3>📅 Ваша история</h3><p id="r-tog"></p></div>
     <div class="card" id="c-astro"><h3>✨ Ваша пара по звёздам</h3><p id="r-astro"></p></div>
     <div class="card" id="c-she"><h3 id="h-she"></h3><p id="r-she"></p></div>
     <div class="card" id="c-he"><h3 id="h-he"></h3><p id="r-he"></p></div>
@@ -566,7 +567,7 @@ function show(){
   $('r-tip').textContent=r.advice||'';
   const blk=(c,id,t)=>{$(c).style.display=t?'':'none';$(id).textContent=t||''};
   $('h-she').textContent='👩 '+S.n1+' в любви';$('h-he').textContent='👨 '+S.n2+' в любви';
-  blk('c-astro','r-astro',r.astro);blk('c-she','r-she',r.portrait_she);blk('c-he','r-he',r.portrait_he);blk('c-ll','r-ll',r.love_lang);blk('c-cf','r-cf',r.conflict);
+  blk('c-tog','r-tog',r.together);blk('c-astro','r-astro',r.astro);blk('c-she','r-she',r.portrait_she);blk('c-he','r-he',r.portrait_he);blk('c-ll','r-ll',r.love_lang);blk('c-cf','r-cf',r.conflict);
   $('c-fc').style.display=(r.forecast_good||r.forecast_risk)?'':'none';
   $('r-fg').textContent=r.forecast_good?'✨ '+r.forecast_good:'';$('r-fr').textContent=r.forecast_risk?'⚠️ '+r.forecast_risk:'';
   $('c-plan').style.display=(r.plan||[]).length?'':'none';$('r-plan').innerHTML=(r.plan||[]).map(t=>`<li>${esc(t)}</li>`).join('');

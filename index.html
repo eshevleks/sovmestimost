@@ -85,6 +85,8 @@ input:focus{border-color:var(--pink)}
 .paycard .btn.big{margin-top:14px}
 .oldp{display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px}
 .oldp[hidden]{display:none}
+.paycard.flash{animation:pflash 1.6s ease .35s}
+@keyframes pflash{0%,100%{box-shadow:0 0 0 0 rgba(255,47,134,0)}30%{box-shadow:0 0 0 4px rgba(255,47,134,.9),0 0 40px rgba(255,47,134,.6)}}
 .oldp s{color:#b9a6c4;font-size:19px;text-decoration-thickness:2px}
 .oldp b{color:#fff;font-size:28px;font-weight:800}
 .oldp span{background:rgba(255,47,134,.18);color:#ff8fc1;border-radius:20px;padding:4px 11px;font-size:13px;font-weight:700}
@@ -638,7 +640,7 @@ if(hp.get('src'))store.set('sovm_src',hp.get('src'));
 
 const BLUR='Здесь мы подробно разбираем, что стоит за этим в вашей паре, как это проявляется в обычные дни и в моменты напряжения, и что поможет вам понимать друг друга ещё лучше. А ещё — конкретная подсказка именно для вас двоих.';
 const LOCKED=[['together','📅 Ваша история'],['astro','✨ Ваша пара по звёздам'],['portrait_she','👩 Она в любви'],['portrait_he','👨 Он в любви'],['love_lang','💝 Языки любви'],['conflict','⚡ Как вы ссоритесь и миритесь'],['forecast','🔮 Прогноз и план на месяц']];
-const lockHtml=()=>`<div class="lock"><div class="bl">${BLUR}</div><button onclick="pay()">🔒 Читать полностью</button></div>`;
+const lockHtml=()=>`<div class="lock"><div class="bl">${BLUR}</div><button onclick="toPay()">🔒 Читать полностью</button></div>`;
 function rd(){return S&&S.res?(S.res.full||S.res.teaser||(S.res.spheres?S.res:null)):null}
 function show(){
   if(S.res&&!S.res.teaser&&!S.res.full&&S.res.spheres)S.res={full:S.res,paid:true,status:'full'}; // старый формат
@@ -722,6 +724,7 @@ async function iPaid(){
   try{const r=await fetch(apiBase()+'/reading/'+S.rcode+'?force=1&t='+Date.now());if(r.ok){const j=await r.json();j.waiting=true;S.res=j;save();if(j.full){show();return}payState()}}catch(e){}
   pollReading();
 }
+function toPay(){const c=$('paycard');c.scrollIntoView({behavior:'smooth',block:'center'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash')}
 function supportLink(u){const mx=MX();if(mx&&mx.openLink){mx.openLink(u);return false}return true}
 async function pay(){
   const R=S.res;if(!R||!S.rcode)return;

@@ -83,6 +83,11 @@ input:focus{border-color:var(--pink)}
 .lock button{position:absolute;inset:0;margin:auto;height:44px;width:max-content;padding:0 18px;border:0;border-radius:22px;background:linear-gradient(90deg,#ff2f86,#8b3dff);color:#fff;font:700 14px M,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(255,47,134,.4)}
 .paycard{border:1.5px solid #ff4f9a;background:linear-gradient(160deg,#2a1230,#1a1424)}
 .paycard .btn.big{margin-top:14px}
+.oldp{display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.oldp[hidden]{display:none}
+.oldp s{color:#b9a6c4;font-size:19px;text-decoration-thickness:2px}
+.oldp b{color:#fff;font-size:28px;font-weight:800}
+.oldp span{background:rgba(255,47,134,.18);color:#ff8fc1;border-radius:20px;padding:4px 11px;font-size:13px;font-weight:700}
 .stars{display:flex;gap:6px;justify-content:center;margin:6px 0 12px}
 .stars button{background:none;border:0;font-size:34px;color:#4a3f55;cursor:pointer;line-height:1;padding:2px}
 .stars button.on{color:#ffc94d}
@@ -278,7 +283,8 @@ textarea{width:100%;min-height:130px;resize:vertical;background:#1d1b22;border:1
         <h3>🔓 Полный разбор вашей пары</h3>
         <ul class="lst" id="pay-list"></ul>
         <div id="pay-state"></div>
-        <button class="btn big" id="paybtn" onclick="pay()">Открыть полный разбор — 500 ₽</button>
+        <div class="oldp" id="oldp" hidden><s id="oldp-v"></s><b id="newp-v"></b><span>цена для первых</span></div>
+        <button class="btn big" id="paybtn" onclick="pay()">Открыть полный разбор — 299 ₽</button>
         <button class="btn ghost" id="paidbtn" onclick="iPaid()">Я оплатил(а)</button>
         <div class="paidinfo" id="paidinfo" hidden>Оплата проверяется в течение минуты — пожалуйста, подождите, полный разбор откроется здесь сам 🤍<br><br>Если что-то пошло не так, напишите в <a href="https://clck.ru/3QzKmd" target="_blank" rel="noopener" onclick="return supportLink(this.href)">службу поддержки</a> — поможем.</div>
         <p class="foot" style="margin-top:8px">Один раз — и полный разбор откроется у вас обоих 💞</p>
@@ -673,7 +679,8 @@ function show(){
 }
 function payState(){
   const R=S.res;let t='';$('paybtn').style.display='';
-  $('paybtn').textContent=`Открыть полный разбор — ${R.price||500} ₽`;
+  $('paybtn').textContent=`Открыть полный разбор — ${R.price||299} ₽`;
+  const op=$('oldp');if(R.old_price&&R.price&&R.status!=='generating'&&R.status!=='error'){$('oldp-v').textContent=R.old_price+' ₽';$('newp-v').textContent=R.price+' ₽';op.hidden=false}else op.hidden=true;
   $('paidbtn').style.display='';
   if(R.status==='generating'){t='✅ Оплата прошла! Ваш полный разбор открывается — обычно это до 2 минут, страницу можно не закрывать.';$('paybtn').style.display='none';$('paidbtn').style.display='none';$('paidinfo').hidden=true}
   else if(R.status==='error'){t='Оплата прошла ✅ Нажмите кнопку, чтобы открыть разбор.';$('paybtn').textContent='Открыть разбор';$('paidbtn').style.display='none'}
